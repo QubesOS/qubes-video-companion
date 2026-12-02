@@ -33,7 +33,14 @@ install-v4l2loopback-script:
 	$(INSTALL_PROGRAM) scripts/v4l2loopback/install.sh $(DESTDIR)$(DATADIR)/$(PKGNAME)/scripts/v4l2loopback
 	$(INSTALL_DATA) scripts/v4l2loopback/author.asc $(DESTDIR)$(DATADIR)/$(PKGNAME)/scripts/v4l2loopback
 
-install-vm: install-both
+install-vm: install-vm-sender install-vm-receiver install-vm-docs
+
+install-vm-sender: install-sender
+	$(INSTALL_DIR) $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config
+	echo 'wait-for-session=1' > $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config/qvc.Webcam
+	echo 'wait-for-session=1' > $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config/qvc.ScreenShare
+
+install-vm-receiver: install-webcam-attach
 	$(INSTALL_DIR) $(DESTDIR)$(BINDIR)
 	$(INSTALL_PROGRAM) receiver/$(PKGNAME) $(DESTDIR)$(BINDIR)
 	$(INSTALL_DIR) $(DESTDIR)$(DATADIR)/$(PKGNAME)/receiver
@@ -44,26 +51,25 @@ install-vm: install-both
 	$(INSTALL_DIR) $(DESTDIR)/etc/privleap/conf.d
 	$(INSTALL_DATA) receiver/qubes-video-companion.privleap $(DESTDIR)/etc/privleap/conf.d/qubes-video-companion.conf
 	$(INSTALL_DATA) receiver/qubes-video-companion-webcam@.service $(DESTDIR)/usr/lib/systemd/system/qubes-video-companion-webcam@.service
-	$(INSTALL_DIR) $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config
-	echo 'wait-for-session=1' > $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config/qvc.Webcam
-	echo 'wait-for-session=1' > $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config/qvc.ScreenShare
-	$(INSTALL_DIR) $(DESTDIR)$(DATADIR)/$(PKGNAME)/scripts
-	$(INSTALL_DATA) scripts/webcam.html $(DESTDIR)$(DATADIR)/$(PKGNAME)/scripts
 	$(INSTALL_DATA) scripts/dkms-skip.conf $(DESTDIR)$(SYSCONFDIR)/dkms/v4l2loopback.conf
-	$(INSTALL_DIR) $(DESTDIR)$(DATADIR)/$(PKGNAME)/scripts/v4l2loopback
 	install -d $(DESTDIR)$(APPLICATIONSDIR)
 	install -t ${DESTDIR}${APPLICATIONSDIR} -m 0644 desktop/qubes-video-companion-webcam.desktop
 	install -t ${DESTDIR}${APPLICATIONSDIR} -m 0644 desktop/qubes-video-companion-screenshare.desktop
 	$(MAKE) -C doc install
 
+install-vm-docs: install-docs
+	$(INSTALL_DIR) $(DESTDIR)$(DATADIR)/$(PKGNAME)/scripts
+	$(INSTALL_DATA) scripts/webcam.html $(DESTDIR)$(DATADIR)/$(PKGNAME)/scripts
+	$(INSTALL_DIR) $(DESTDIR)$(DATADIR)/$(PKGNAME)/scripts/v4l2loopback
+
 install-dom0: install-both install-policy install-tests
 
-install-both:
+install-both: install-sender install-webcam-attach install-docs
+
+install-sender:
 	$(INSTALL_DIR) $(DESTDIR)$(QREXECSERVICEDIR)
 	$(INSTALL_PROGRAM) qubes-rpc/services/qvc.Webcam \
 		qubes-rpc/services/qvc.ScreenShare \
-		$(DESTDIR)$(QREXECSERVICEDIR)
-	$(INSTALL_PROGRAM) qubes-rpc/services/qvc.WebcamAttach \
 		qubes-rpc/services/qvc.WebcamDetach \
 		$(DESTDIR)$(QREXECSERVICEDIR)
 	$(INSTALL_DIR) $(DESTDIR)$(DATADIR)/$(PKGNAME)/sender
@@ -71,6 +77,12 @@ install-both:
 	$(INSTALL_PROGRAM) scripts/webcam-formats/webcam_formats.py $(DESTDIR)$(DATADIR)/$(PKGNAME)/sender/
 	$(INSTALL_PROGRAM) scripts/udev-handler $(DESTDIR)$(DATADIR)/$(PKGNAME)/sender/
 	$(INSTALL_PROGRAM) sender/udev.rules $(DESTDIR)$(UDEVDIR)/80-qubes-video-companion-sender.rules
+
+install-webcam-attach:
+	$(INSTALL_DIR) $(DESTDIR)$(QREXECSERVICEDIR)
+	$(INSTALL_PROGRAM) qubes-rpc/services/qvc.WebcamAttach $(DESTDIR)$(QREXECSERVICEDIR)
+
+install-docs:
 	$(INSTALL_DIR) $(DESTDIR)$(DATADIR)/doc/$(PKGNAME)
 	$(INSTALL_DATA) README.md doc/pipeline.md $(DESTDIR)$(DATADIR)/doc/$(PKGNAME)
 	$(INSTALL_DIR) $(DESTDIR)$(DATADIR)/doc/$(PKGNAME)/visualizations
@@ -89,4 +101,6 @@ install-license:
 
 clean:
 	$(MAKE) -C doc clean
-.PHONY: clean install-license install-policy install-both install-dom0 install-v4l2loopback-script build help
+.PHONY: clean install-license install-policy install-both install-dom0 \
+	install-v4l2loopback-script install-vm install-vm-sender install-vm-receiver \
+	install-vm-docs install-sender install-webcam-attach install-docs build help

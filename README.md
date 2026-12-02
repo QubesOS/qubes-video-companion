@@ -30,12 +30,19 @@ The project emphasizes correctness and security all the while also sporting supe
 
 ## Installation
 
-Qubes Video Companion is available for installation on Qubes OS in packaged form for both Fedora (.rpm) and Debian (.deb). To get it, simply install the `qubes-video-companion` package as shown below!
+Qubes Video Companion is available for Fedora, Debian, and Arch Linux templates. Install `qubes-video-companion` to get both the sender and receiver.
 
 ### Run the following commands in Dom0 (AdminVM)
 `sudo qubes-dom0-update qubes-video-companion-dom0`
 
 ### Run the following commands in a TemplateVM or AppVM
+
+#### Arch Linux
+`sudo pacman -S qubes-video-companion`
+
+To install a single role, use `sudo pacman -S qubes-video-companion-sender` in the qube sharing its webcam or screen,
+or `sudo pacman -S qubes-video-companion-receiver` in the qube receiving the stream.
+If the receiving qube uses an in-qube kernel, also install `v4l2loopback-dkms`.
 
 #### Fedora
 `sudo dnf install qubes-video-companion`
