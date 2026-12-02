@@ -43,7 +43,10 @@ Qubes Video Companion is available for installation on Qubes OS in packaged form
 #### Debian
 `sudo apt update && sudo apt install qubes-video-companion`
 
-Additionally, when using a kernel from inside the qube, v4l2loopback-dkms package needs to be installed:
+To install a single role, use `sudo apt install qubes-video-companion-sender` in the qube sharing its webcam or screen,
+or `sudo apt install qubes-video-companion-receiver` in the qube receiving the stream.
+
+If the receiving qube uses an in-qube kernel, also install the `v4l2loopback-dkms` package:
 `sudo apt install v4l2loopback-dkms`
 
 ## Usage

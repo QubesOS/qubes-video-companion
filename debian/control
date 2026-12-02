@@ -9,35 +9,50 @@ Homepage: https://github.com/elliotkillick/qubes-video-companion
 Package: qubes-video-companion
 Architecture: all
 Multi-Arch: foreign
+Depends: qubes-video-companion-sender (= ${binary:Version}),
+         qubes-video-companion-receiver (= ${binary:Version}),
+         ${misc:Depends},
+Description: Qubes Video Companion sender and receiver
+ This metapackage installs both the video sender and the video receiver for
+ streaming webcams and sharing screens between qubes.
+
+Package: qubes-video-companion-sender
+Architecture: all
+Multi-Arch: foreign
 Depends: gir1.2-ayatanaappindicator3-0.1,
          gir1.2-gstreamer-1.0,
+         gir1.2-gtk-3.0,
          gir1.2-notify-0.7,
          gstreamer1.0-plugins-good,
-         gstreamer1.0-tools,
-         python3,
-         v4l-utils,
-         acl,
-         libnotify-bin,
-         libnotify4,
          notification-daemon,
+         python3,
+         python3-gi,
+         python3-qubesdb,
+         qubes-core-qrexec | qubes-core-agent-qrexec,
+         qubesdb,
+         v4l-utils,
          ${misc:Depends},
+Breaks: qubes-video-companion (<< ${binary:Version})
+Replaces: qubes-video-companion (<< ${binary:Version})
+Description: Qubes Video Companion sender
+ This package exposes webcam and screen-sharing services to other qubes.
+ Install it in the qube that has the camera or screen you want to share.
+
+Package: qubes-video-companion-receiver
+Architecture: all
+Multi-Arch: foreign
+Depends: acl,
+         gstreamer1.0-plugins-good,
+         gstreamer1.0-tools,
+         libnotify-bin,
+         notification-daemon,
+         python3,
+         qubes-core-qrexec | qubes-core-agent-qrexec,
+         ${misc:Depends},
+Breaks: qubes-video-companion (<< ${binary:Version})
+Replaces: qubes-video-companion (<< ${binary:Version})
 Suggests:
   v4l2loopback-dkms (>= 0.12.5-1),
-Description: Securely stream webcams and share screens across virtual machines
- Qubes Video Companion is a tool for securely streaming webcams and sharing
- screens across virtual machines.
- .
- It accomplishes this by creating a uni-directional flow of raw video that is
- passed from one virtual machine to another through file descriptors thereby
- allowing both machines to be completely air-gapped with no networking stacks
- exposed. This design makes the side of the video sending virtual machine 100%
- immune to attack and only leaves a very small attack surface on the side of the
- video receiving virtual machine.
- .
- The project emphasizes correctness and security all the while also sporting
- superb performance by maintaining a small footprint of the available
- computational resources and low latency even at Full HD and greater resolutions
- at 30 or more frames per second.
- .
- This package contains all components of Qubes Video Companion excluding the
- Qubes RPC policies which dom0 enforces.
+Description: Qubes Video Companion receiver
+ This package receives webcam and screen streams from other qubes and makes
+ them available as local video devices.
