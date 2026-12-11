@@ -20,6 +20,7 @@ name_re = re.compile(r"\A[a-z0-9-]{1,12}\Z")
 device_re = re.compile(r"\A[a-z0-9/-]{1,64}\Z")
 connected_to_re = re.compile(rb"^[a-zA-Z][a-zA-Z0-9_.-]*$")
 format_re = re.compile(r"\A^[1-9][0-9]{0,3}x[1-9][0-9]{0,3}x[1-9][0-9]{0,2}\Z")
+parent_re = re.compile(rb"\A(usb|pci):([A-Za-z0-9_.-]{1,64})\Z")
 
 class WebcamDevice(qubes.device_protocol.DeviceInfo):
     def __init__(self, port: qubes.device_protocol.Port):
@@ -103,11 +104,14 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
         )
         if not untrusted_parent_info:
             return None
-        parent_devclass, parent_ident = self._sanitize(
-            untrusted_parent_info
-        ).split(":", maxsplit=1)
-        if not parent_ident:
+        match = parent_re.match(untrusted_parent_info)
+        if not match:
+            port.backend_domain.log.warning(
+                f"Device {port.port_id} has invalid parent property"
+            )
             return None
+        parent_devclass = match.group(1).decode("ascii")
+        parent_ident = match.group(2).decode("ascii")
         try:
             return port.backend_domain.devices[parent_devclass][
                 parent_ident
@@ -166,7 +170,13 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
             )
             formats = []
             for _, untrusted_format in untrusted_formats.items():
-                untrusted_format = untrusted_format.decode("ascii", errors="strict")
+                try:
+                    untrusted_format = untrusted_format.decode(
+                        "ascii", errors="strict"
+                    )
+                except UnicodeDecodeError:
+                    self.backend_domain.log.warning("Invalid format")
+                    continue
                 if not format_re.match(untrusted_format):
                     self.backend_domain.log.warning("Invalid format")
                     continue
