@@ -39,6 +39,7 @@ class Webcam(Service):
                 if untrusted_port_id != "dev-video0":
                     print(f"Unsupported webcam port ({untrusted_port_id}), "
                            "only 'dev-video0' supported", file=sys.stderr)
+                    sys.exit(1)
                 self.port_id = untrusted_port_id
 
         if untrusted_arg:
