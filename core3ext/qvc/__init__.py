@@ -5,7 +5,6 @@ import asyncio
 import contextlib
 import os
 import re
-import string
 import subprocess
 from typing import Optional, List
 
@@ -20,6 +19,7 @@ name_re = re.compile(r"\A[a-z0-9-]{1,12}\Z")
 device_re = re.compile(r"\A[a-z0-9/-]{1,64}\Z")
 connected_to_re = re.compile(rb"^[a-zA-Z][a-zA-Z0-9_.-]*$")
 format_re = re.compile(r"\A^[1-9][0-9]{0,3}x[1-9][0-9]{0,3}x[1-9][0-9]{0,2}\Z")
+parent_re = re.compile(rb"\Ausb:[0-9]{1,2}-[0-9]{1,3}(\.[0-9]{1,3}){0,5}\Z")
 
 class WebcamDevice(qubes.device_protocol.DeviceInfo):
     def __init__(self, port: qubes.device_protocol.Port):
@@ -81,20 +81,6 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
             return self.parent_device.device_id
         return super().device_id
 
-    @staticmethod
-    def _sanitize(
-        untrusted_parent: bytes,
-        safe_chars: str = string.ascii_letters
-        + string.digits
-        + string.punctuation,
-    ) -> str:
-        untrusted_device_desc = untrusted_parent.decode(
-            "ascii", errors="ignore"
-        )
-        return "".join(
-            c if c in set(safe_chars) else "_" for c in untrusted_device_desc
-        )
-
     def _get_parent_device(self, port: Port):
         if not port.backend_domain or not port.backend_domain.is_running():
             return None
@@ -103,11 +89,11 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
         )
         if not untrusted_parent_info:
             return None
-        parent_devclass, parent_ident = self._sanitize(
-            untrusted_parent_info
-        ).split(":", maxsplit=1)
-        if not parent_ident:
+        if not parent_re.match(untrusted_parent_info):
             return None
+        parent_devclass, parent_ident = untrusted_parent_info.decode(
+            "ascii"
+        ).split(":")
         try:
             return port.backend_domain.devices[parent_devclass][
                 parent_ident
@@ -166,7 +152,9 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
             )
             formats = []
             for _, untrusted_format in untrusted_formats.items():
-                untrusted_format = untrusted_format.decode("ascii", errors="strict")
+                untrusted_format = untrusted_format.decode(
+                    "ascii", errors="replace"
+                )
                 if not format_re.match(untrusted_format):
                     self.backend_domain.log.warning("Invalid format")
                     continue
