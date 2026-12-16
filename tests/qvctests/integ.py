@@ -296,6 +296,26 @@ class TC_00_QVCTest(qubes.tests.extra.ExtraTestCase):
                 f.write(destination_image)
         self.assertLess(diff, 2.5)
 
+    @unittest.skipIf(not have_qvc, "qvc not installed")
+    def test_023_webcam_malformed_qubesdb(self):
+        """Malformed webcam entries don't break listing"""
+        ret = self.source.run(
+            "qubesdb-write "
+            "/webcam-devices/dev-video10/parent webcam:dev-video10 "
+            "/webcam-devices/dev-video11/parent nocolon "
+            "/webcam-devices/dev-video12/formats/0 "
+            "\"$(printf '\\377640x480x30')\" "
+            "/webcam-devices/dev-video12/formats/1 320x240x15",
+            user="root", wait=True)
+        self.assertEqual(ret, 0)
+        devices = {
+            dev.port_id: dev
+            for dev in self.source._vm.devices["webcam"].get_exposed_devices()
+        }
+        self.assertEqual(devices["dev-video10"].description, "Camera")
+        self.assertEqual(devices["dev-video11"].description, "Camera")
+        self.assertEqual(devices["dev-video12"].formats, "320x240x15")
+
 
 def list_tests():
     return (
