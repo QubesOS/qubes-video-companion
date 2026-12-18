@@ -1,0 +1,7 @@
+etc/qubes-rpc/qvc.ScreenShare
+etc/qubes-rpc/qvc.Webcam
+etc/qubes-rpc/qvc.WebcamDetach
+etc/qubes/rpc-config/qvc.ScreenShare
+etc/qubes/rpc-config/qvc.Webcam
+usr/lib/udev/rules.d/80-qubes-video-companion-sender.rules
+usr/share/qubes-video-companion/sender/*

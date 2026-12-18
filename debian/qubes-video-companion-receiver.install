@@ -1,0 +1,11 @@
+etc/dkms/v4l2loopback.conf
+etc/privleap/conf.d/qubes-video-companion.conf
+etc/qubes-rpc/qvc.WebcamAttach
+etc/sudoers.d/qubes-video-companion
+usr/bin/qubes-video-companion
+usr/lib/modprobe.d/qubes-video-companion.conf
+usr/lib/systemd/system/qubes-video-companion-webcam@.service
+usr/lib/udev/rules.d/80-qubes-video-companion.rules
+usr/share/applications/qubes-video-companion-*.desktop
+usr/share/man/man1/qubes-video-companion.1.gz
+usr/share/qubes-video-companion/receiver/*
