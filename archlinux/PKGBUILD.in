@@ -1,36 +1,18 @@
 # The Qubes OS Project, https://www.qubes-os.org
 
-pkgname=qubes-video-companion
+pkgbase=qubes-video-companion
+pkgname=(qubes-video-companion qubes-video-companion-sender qubes-video-companion-receiver)
 pkgver=@VERSION@
 pkgrel=@REL@
 pkgdesc="Securely stream webcams and share screens across Qubes OS virtual machines"
 arch=(any)
 url="https://github.com/QubesOS/qubes-video-companion"
 license=(MIT)
-depends=(
-    acl
-    bash
-    gst-plugins-good
-    gstreamer
-    libayatana-appindicator
-    libnotify
-    notification-daemon
-    python
-    python-gobject
-    qubes-db-vm
-    qubes-vm-qrexec
-    sudo
-    systemd
-    v4l-utils
-)
 makedepends=(
     make
     pandoc-cli
 )
-optdepends=(
-    'v4l2loopback-dkms: video receiver support when using an in-VM kernel'
-)
-_pkgnvr="${pkgname}-${pkgver}-${pkgrel}"
+_pkgnvr="${pkgbase}-${pkgver}-${pkgrel}"
 source=("${_pkgnvr}.tar.gz")
 sha256sums=(SKIP)
 
@@ -39,9 +21,59 @@ build() {
     make build
 }
 
-package() {
+package_qubes-video-companion() {
+    pkgdesc="Qubes Video Companion sender and receiver"
+    depends=(
+        "qubes-video-companion-sender=${pkgver}-${pkgrel}"
+        "qubes-video-companion-receiver=${pkgver}-${pkgrel}"
+    )
+
     cd "${_pkgnvr}"
-    make DESTDIR="${pkgdir}" install-vm install-license
+    make DESTDIR="${pkgdir}" install-vm-docs install-license
+}
+
+package_qubes-video-companion-sender() {
+    pkgdesc="Share webcams and screens with other qubes"
+    depends=(
+        gst-plugins-good
+        gstreamer
+        gtk3
+        libayatana-appindicator
+        libnotify
+        notification-daemon
+        python
+        python-gobject
+        qubes-db-vm
+        qubes-vm-qrexec
+        v4l-utils
+    )
+
+    cd "${_pkgnvr}"
+    make DESTDIR="${pkgdir}" install-vm-sender
+    install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/qubes-video-companion-sender/LICENSE"
+}
+
+package_qubes-video-companion-receiver() {
+    pkgdesc="Receive webcam and screen streams from other qubes"
+    depends=(
+        acl
+        bash
+        gst-plugins-good
+        gstreamer
+        libnotify
+        notification-daemon
+        python
+        qubes-vm-qrexec
+        sudo
+        systemd
+    )
+    optdepends=(
+        'v4l2loopback-dkms: video receiver support when using an in-VM kernel'
+    )
+
+    cd "${_pkgnvr}"
+    make DESTDIR="${pkgdir}" install-vm-receiver
+    install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/qubes-video-companion-receiver/LICENSE"
 }
 
 # vim:set ts=4 sw=4 et:
