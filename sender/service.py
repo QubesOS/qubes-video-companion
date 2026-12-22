@@ -19,7 +19,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gst", "1.0")
 gi.require_version("Notify", "0.7")
-from gi.repository import Gtk, Gst, Notify  # pylint: disable=no-name-in-module
+from gi.repository import GLib, Gtk, Gst, Notify  # pylint: disable=no-name-in-module
 
 import tray_icon
 
@@ -48,7 +48,10 @@ class Service:
 
         app = "Qubes Video Companion"
         Notify.init(app)
-        Notify.Notification.new(app, msg, icon).show()
+        try:
+            Notify.Notification.new(app, msg, icon).show()
+        except GLib.Error as e:
+            print("Cannot show notification:", e, file=sys.stderr)
 
         self._tray_icon = tray_icon.TrayIcon(app, icon, msg)
 
