@@ -276,7 +276,7 @@ class WebcamDeviceExtension(qubes.ext.Extension):
 
     @qubes.ext.handler("device-list:webcam")
     def on_device_list_webcam(self, vm, event):
-        if not vm.is_running() or not hasattr(vm, "untrusted_qdb"):
+        if not vm.is_running() or getattr(vm, "untrusted_qdb", None) is None:
             return
         untrusted_devices = vm.untrusted_qdb.list("/webcam-devices/")
 
@@ -300,7 +300,7 @@ class WebcamDeviceExtension(qubes.ext.Extension):
     @qubes.ext.handler("device-get:webcam")
     def on_device_get_webcam(self, vm, event, port_id):
         # pylint: disable=unused-argument
-        if not vm.is_running():
+        if not vm.is_running() or vm.untrusted_qdb is None:
             return
 
         if vm.untrusted_qdb.list("/webcam-devices/" + port_id):
