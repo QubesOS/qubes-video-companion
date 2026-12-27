@@ -180,10 +180,11 @@ class Webcam(Service):
         try:
             qdb = qubesdb.QubesDB()
             qdb.rm(key)
-            qdb.write("/webcam-devices", "")
         finally:
             os.unlink(self.pidfile.name)
             self.pidfile.close()
+        # A waiting frontend can reconnect as soon as dom0 sees this update.
+        qdb.write("/webcam-devices", "")
 
     def record_connect_state(self, remote_domain) -> None:
         assert self.port_id is not None

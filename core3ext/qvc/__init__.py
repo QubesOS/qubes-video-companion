@@ -210,6 +210,8 @@ class WebcamDeviceExtension(qubes.ext.Extension):
     # The common device cache represents a single frontend per port. Use it
     # for port presence and track the webcam connections separately.
     connections = {}
+    # Streams still shutting down after their camera disappeared.
+    draining = {}
 
     @qubes.ext.handler("domain-init", "domain-load")
     def on_domain_init_load(self, vm, event):
@@ -217,6 +219,7 @@ class WebcamDeviceExtension(qubes.ext.Extension):
         # pylint: disable=unused-argument
         vm.watch_qdb_path("/webcam-devices")
         self.connections[vm.name] = set()
+        self.draining[vm.name] = set()
         if vm.app.vmm.offline_mode:
             self.devices_cache[vm.name] = {}
             return
@@ -273,13 +276,32 @@ class WebcamDeviceExtension(qubes.ext.Extension):
     def update_devices(self, vm, path, devices):
         previous = self.connections[vm.name]
         current = {(d.port_id, front) for d in devices for front in d.attachments}
+        ports = {d.port_id: d for d in devices}
+        old = self.devices_cache[vm.name]
+        # An old /to record can outlive the discovery marker. Only retry
+        # assignments for these streams, never for a normal user detach.
+        waiting = self.draining.setdefault(vm.name, set())
+        waiting.update(
+            (port, front) for port, front in previous
+            if port.startswith("lc") and port not in ports
+        )
+        retry = set()
+        for port, front in waiting.copy():
+            if (port, front) in current:
+                continue
+            if port not in ports and path is not None and vm.untrusted_qdb.read(
+                f"/webcam-devices/{port}/to/{front.name}"
+            ):
+                continue
+            waiting.remove((port, front))
+            if port in ports and port in old:
+                retry.add((port, front))
+        current -= waiting
         self.connections[vm.name] = current
         for port_id, front in previous - current:
             asyncio.ensure_future(front.fire_event_async(
                 "device-detach:webcam", port=Port(vm, port_id, "webcam")
             ))
-        ports = {d.port_id: d for d in devices}
-        old = self.devices_cache[vm.name]
         self.devices_cache[vm.name] = dict.fromkeys(ports)
         if path is not None:
             vm.fire_event("device-list-change:webcam")
@@ -289,13 +311,15 @@ class WebcamDeviceExtension(qubes.ext.Extension):
             device = ports[port_id]
             vm.fire_event("device-added:webcam", device=device)
             self.attach_on_hotplug(device)
+        for port_id, front in retry:
+            self.attach_on_hotplug(ports[port_id], only=front)
         for port_id, front in current - previous:
             asyncio.ensure_future(front.fire_event_async(
                 "device-attach:webcam",
                 device=WebcamDevice(Port(vm, port_id, "webcam")), options={}
             ))
 
-    def attach_on_hotplug(self, device):
+    def attach_on_hotplug(self, device, only=None):
         """Apply the most specific matching assignment for each running VM."""
         backend = device.backend_domain
         shared = backend.untrusted_qdb.read(
@@ -305,7 +329,7 @@ class WebcamDeviceExtension(qubes.ext.Extension):
         if attached and not shared:
             return
         targets = {}
-        for front in backend.app.domains:
+        for front in (backend.app.domains if only is None else (only,)):
             if front.klass == "RemoteVM" or not front.is_running() or front in attached:
                 continue
             assignments = front.devices["webcam"].get_assigned_devices()
@@ -326,10 +350,11 @@ class WebcamDeviceExtension(qubes.ext.Extension):
 
     @staticmethod
     def device_get(vm, port_id):
-        untrusted_qubes_device_attrs = vm.untrusted_qdb.list(
-            "/webcam-devices/{}/".format(port_id)
-        )
-        if not untrusted_qubes_device_attrs:
+        prefix = f"/webcam-devices/{port_id}/"
+        if port_id.startswith("lc"):
+            if vm.untrusted_qdb.read(prefix + "shared") != b"1":
+                return None
+        elif not vm.untrusted_qdb.list(prefix):
             return None
         return WebcamDevice(
             qubes.device_protocol.Port(
@@ -366,8 +391,9 @@ class WebcamDeviceExtension(qubes.ext.Extension):
         if not vm.is_running() or vm.untrusted_qdb is None:
             return
 
-        if vm.untrusted_qdb.list("/webcam-devices/" + port_id):
-            yield WebcamDevice(Port(vm, port_id, "webcam"))
+        device = self.device_get(vm, port_id)
+        if device:
+            yield device
 
     @staticmethod
     def get_all_devices(app):
@@ -535,3 +561,4 @@ class WebcamDeviceExtension(qubes.ext.Extension):
         # pylint: disable=unused-argument
         self.devices_cache.clear()
         self.connections.clear()
+        self.draining.clear()
