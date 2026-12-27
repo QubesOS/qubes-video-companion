@@ -36,6 +36,9 @@ package_qubes-video-companion-sender() {
     pkgdesc="Share webcams and screens with other qubes"
     depends=(
         gst-plugins-good
+        gst-plugins-base
+        gst-plugin-pipewire
+        wireplumber
         gstreamer
         gtk3
         libayatana-appindicator

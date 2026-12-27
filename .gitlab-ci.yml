@@ -5,6 +5,15 @@ checks:shellcheck:
   script:
     - shellcheck -x -e SC1117 $(grep -l '^#!/bin/\(ba\)\?sh' $(sudo git ls-files))
 
+checks:webcam:
+  stage: checks
+  tags:
+    - docker
+  before_script:
+    - sudo dnf install -y python3-gobject gstreamer1-plugins-base gstreamer1-plugins-good pipewire-gstreamer
+  script:
+    - PYTHONPATH=sender python3 -m unittest discover -s tests
+
 checks:pylint:
   stage: checks
   tags:

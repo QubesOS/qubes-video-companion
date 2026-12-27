@@ -1,13 +1,20 @@
 #!/bin/sh
 
-portid="$1"
+portid="${1%%+*}"
+domain="${1#*+}"
+case "$domain" in
+    ""|*[!a-zA-Z0-9_-]*)
+        echo "Invalid frontend domain" >&2
+        exit 2
+        ;;
+esac
 
-if [ "$portid" != "dev-video0" ]; then
+if [ "$portid" != "dev-video0" ] || [ "$1" = "$portid" ]; then
     echo "Unsupported port id!" >&2
     exit 2
 fi
 
-pidfile="/run/qubes/qvc-webcam-$portid"
+pidfile="/run/qubes/qvc-webcam-$portid-$domain"
 if [ -r "$pidfile" ]; then
     pid="$(cat "$pidfile")"
     # safety check, just in case the process exited without cleaning up

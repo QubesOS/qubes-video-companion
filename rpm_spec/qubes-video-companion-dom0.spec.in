@@ -21,6 +21,9 @@ BuildRequires:  python3-pip
 BuildRequires:  python3-wheel
 
 Requires:       gstreamer1-plugins-good
+Requires:       gstreamer1-plugins-base
+Requires:       pipewire-gstreamer
+Requires:       wireplumber
 Requires:       v4l-utils
 %if 0%{?fedora} <= 37
 Requires:       libappindicator-gtk3

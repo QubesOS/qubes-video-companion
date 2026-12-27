@@ -60,6 +60,17 @@ If the receiving qube uses an in-qube kernel, also install the `v4l2loopback-dkm
 
 ### Webcam
 
+The sender needs a running PipeWire user session with WirePlumber. For a
+MIPI camera, install the PipeWire libcamera plugin in the sending qube
+(e.g. `libspa-0.2-libcamera` on Debian). The camera must already work with
+libcamera there. Use `wpctl status` to check for a video source.
+
+The webcam command prefers the PipeWire camera for `/dev/video0`, then a
+libcamera camera. A device-specific `dev-video0` attachment only accepts the
+matching PipeWire node. Multiple receiving qubes can share the same camera
+with separate permissions and output resolutions. Update both dom0 and the
+sender for independent attachment and detachment through `qvm-device`.
+
 Simply run the following command in the virtual machine of the webcam stream recipient:
 
 `qubes-video-companion webcam`

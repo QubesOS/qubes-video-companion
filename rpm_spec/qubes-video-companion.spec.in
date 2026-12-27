@@ -36,6 +36,9 @@ License file of qubes-video-companion
 Summary:        Video sender part of qubes-video-companion
 BuildArch:      noarch
 Requires:       gstreamer1-plugins-good
+Requires:       gstreamer1-plugins-base
+Requires:       pipewire-gstreamer
+Requires:       wireplumber
 Requires:       python3
 Requires:       v4l-utils
 Requires:       libayatana-appindicator-gtk3
