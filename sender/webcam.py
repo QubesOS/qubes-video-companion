@@ -10,6 +10,7 @@ import atexit
 import fcntl
 import os
 import sys
+from camera_ports import VIDEO0, LIBCAMERA_PORT, cameras
 from service import Gst, Service
 import qubesdb
 
@@ -22,15 +23,13 @@ class Webcam(Service):
     untrusted_requested_fps: int
 
     def __init__(self, *, untrusted_arg: str):
-        self.port_id = "dev-video0"
-        self.explicit_port = untrusted_arg.startswith("dev-")
-
-        if self.explicit_port:
+        self.port_id = None
+        if untrusted_arg.startswith(("dev-", "lc")):
             port, _, untrusted_arg = untrusted_arg.partition("+")
-            if port != self.port_id:
-                print(f"Unsupported webcam port ({port}), "
-                      "only 'dev-video0' supported", file=sys.stderr)
+            if port != VIDEO0 and not LIBCAMERA_PORT.fullmatch(port):
+                print("Unsupported webcam port", file=sys.stderr)
                 sys.exit(1)
+            self.port_id = port
 
         if untrusted_arg:
             def parse_int(untrusted_decimal: str) -> int:
@@ -78,23 +77,17 @@ class Webcam(Service):
         if not provider or not provider.start():
             raise RuntimeError("Cannot start the PipeWire device provider")
         try:
-            cameras = []
-            for device in provider.get_devices():
-                props = device.get_properties()
-                if props.get_string("media.class") != "Video/Source":
-                    continue
-                if props.get_string("api.v4l2.path") == "/dev/video0":
-                    return device
-                if props.get_string("api.libcamera.path") or (
-                    props.get_string("device.api") == "libcamera"
-                ):
-                    cameras.append(device)
-            # Never substitute another camera for a specific device grant.
-            if not self.explicit_port and cameras:
-                for camera in cameras:
-                    if camera.get_properties().get_boolean("is-default")[1]:
-                        return camera
-                return cameras[0]
+            available = cameras(provider.get_devices())
+            if self.port_id is None and available:
+                self.port_id = next(
+                    (port for port, device in available.items()
+                     if device.get_properties().get_boolean("is-default")[1]),
+                    next(iter(available)),
+                )
+                if VIDEO0 in available:
+                    self.port_id = VIDEO0
+            if self.port_id in available:
+                return available[self.port_id]
             raise RuntimeError("No matching PipeWire camera found")
         finally:
             provider.stop()
@@ -193,6 +186,7 @@ class Webcam(Service):
             self.pidfile.close()
 
     def record_connect_state(self, remote_domain) -> None:
+        assert self.port_id is not None
         # Service.validate_qube_names has checked the filename component.
         path = f"/run/qubes/qvc-webcam-{self.port_id}-{remote_domain}"
         # Keep the lock until the stream ends.

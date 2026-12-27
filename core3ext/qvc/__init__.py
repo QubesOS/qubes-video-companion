@@ -61,13 +61,15 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
     def name(self) -> str:
         if self.parent_device:
             return f"Camera ({self.parent_device.name})"
+        if self.port_id.startswith("lc"):
+            return f"Libcamera ({self.port_id})"
         return "Camera"
 
     @property
     def description(self) -> str:
         if self.parent_device:
             return f"Camera ({self.parent_device.description})"
-        return "Camera"
+        return self.name
 
     @property
     def serial(self) -> str:
@@ -79,6 +81,8 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
     def device_id(self) -> str:
         if self.parent_device:
             return self.parent_device.device_id
+        if self.port_id.startswith("lc"):
+            return f"0000:0000:{self.port_id}:u0e0200"
         return super().device_id
 
     @staticmethod
@@ -132,7 +136,7 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
     def attachments(self):
         """Return all frontends, including the single one from older senders."""
         if not self.backend_domain.is_running():
-            return set()
+            return frozenset()
         qdb = self.backend_domain.untrusted_qdb
         names = set(qdb.multiread(self._qdb_path + "/to/").values())
         legacy = qdb.read(self._qdb_path + "/connected-to")
@@ -147,7 +151,7 @@ class WebcamDevice(qubes.device_protocol.DeviceInfo):
                 frontends.add(self.backend_domain.app.domains[name.decode("ascii")])
             except KeyError:
                 self.backend_domain.log.warning("Unknown webcam frontend %r", name)
-        return frontends
+        return frozenset(frontends)
 
     @property
     def attachment(self):
@@ -237,6 +241,14 @@ class WebcamDeviceExtension(qubes.ext.Extension):
             allowed = allowed.strip()
             if vm.name != allowed:
                 return
+        # The device may have disappeared while waiting for confirmation.
+        if not vm.is_running() or not assignment.matches(device):
+            return
+        current = device.backend_domain.devices["webcam"][device.port_id]
+        if not isinstance(current, WebcamDevice) or current.device_id != device.device_id:
+            return
+        if vm in current.attachments:
+            return
         await self.on_device_pre_attach_webcam(
             vm, "device-pre-attach:webcam", device, assignment.options
         )
@@ -266,14 +278,51 @@ class WebcamDeviceExtension(qubes.ext.Extension):
             asyncio.ensure_future(front.fire_event_async(
                 "device-detach:webcam", port=Port(vm, port_id, "webcam")
             ))
-        utils.device_list_change(
-            self, {d.port_id: None for d in devices}, vm, path, WebcamDevice
-        )
+        ports = {d.port_id: d for d in devices}
+        old = self.devices_cache[vm.name]
+        self.devices_cache[vm.name] = dict.fromkeys(ports)
+        if path is not None:
+            vm.fire_event("device-list-change:webcam")
+        for port_id in old.keys() - ports.keys():
+            vm.fire_event("device-removed:webcam", port=Port(vm, port_id, "webcam"))
+        for port_id in ports.keys() - old.keys():
+            device = ports[port_id]
+            vm.fire_event("device-added:webcam", device=device)
+            self.attach_on_hotplug(device)
         for port_id, front in current - previous:
             asyncio.ensure_future(front.fire_event_async(
                 "device-attach:webcam",
                 device=WebcamDevice(Port(vm, port_id, "webcam")), options={}
             ))
+
+    def attach_on_hotplug(self, device):
+        """Apply the most specific matching assignment for each running VM."""
+        backend = device.backend_domain
+        shared = backend.untrusted_qdb.read(
+            f"/webcam-devices/{device.port_id}/shared"
+        ) == b"1"
+        attached = device.attachments
+        if attached and not shared:
+            return
+        targets = {}
+        for front in backend.app.domains:
+            if front.klass == "RemoteVM" or not front.is_running() or front in attached:
+                continue
+            assignments = front.devices["webcam"].get_assigned_devices()
+            for assignment in reversed(sorted(assignments)):
+                if assignment.matches(device):
+                    targets[front] = assignment.clone(device=device)
+                    break
+        if not targets:
+            return
+        if not shared:
+            # Keep conflict resolution for exclusive, pre-PipeWire senders.
+            asyncio.ensure_future(utils.resolve_conflicts_and_attach(
+                self, {device.port_id: targets}
+            ))
+            return
+        for front, assignment in targets.items():
+            asyncio.ensure_future(self.attach_and_notify(front, assignment))
 
     @staticmethod
     def device_get(vm, port_id):

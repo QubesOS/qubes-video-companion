@@ -44,7 +44,7 @@ class WebcamTests(unittest.TestCase):
         self.addCleanup(factory.stop)
 
     def test_select_camera(self):
-        libcamera = camera({"device.api": "libcamera"})
+        libcamera = camera({"device.api": "libcamera", "node.name": "front"})
         video0 = camera({"api.v4l2.path": "/dev/video0"})
         self.provider.get_devices.return_value = [
             camera({"media.class": "Video/Source/Virtual"}),
@@ -59,9 +59,22 @@ class WebcamTests(unittest.TestCase):
         self.assertIs(explicit.camera(), video0)
         self.assertEqual(self.provider.stop.call_count, 3)
 
+    def test_libcamera_port(self):
+        front = camera({"api.libcamera.path": "front"})
+        back = camera({"api.libcamera.path": "back", "is-default": True})
+        self.provider.get_devices.return_value = [front, back]
+        self.assertIs(self.sender.camera(), back)
+        port = self.sender.port_id
+        self.assertRegex(port, r"^lc[a-z2-7]{10}$")
+        explicit = webcam.Webcam(untrusted_arg=port + "+640+480+30")
+        self.assertIs(explicit.camera(), back)
+        self.provider.get_devices.return_value = [front]
+        with self.assertRaises(RuntimeError):
+            explicit.camera()
+
     def test_modes(self):
         self.provider.get_devices.return_value = [camera(
-            {"device.api": "libcamera"},
+            {"device.api": "libcamera", "node.name": "front"},
             "video/x-raw,width=640,height=480,framerate=30000/1001;"
             "image/jpeg,width=1920,height=1080,framerate=30/1;"
             "video/x-raw,width=9999,height=9999,framerate=30/1"
@@ -80,7 +93,7 @@ class WebcamTests(unittest.TestCase):
 
     def test_no_modes(self):
         self.provider.get_devices.return_value = [camera(
-            {"device.api": "libcamera"}, "video/x-h264"
+            {"device.api": "libcamera", "node.name": "front"}, "video/x-h264"
         )]
         with self.assertRaises(RuntimeError):
             self.sender.parameters()
@@ -116,7 +129,10 @@ class WebcamTests(unittest.TestCase):
                 pipeline.set_state(Gst.State.NULL)
 
     def test_independent_cleanup(self):
-        other = webcam.Webcam(untrusted_arg="")
+        self.provider.get_devices.return_value = [camera({"api.libcamera.path": "front"})]
+        self.sender.camera()
+        port = self.sender.port_id
+        other = webcam.Webcam(untrusted_arg=port)
         qdb = webcam.qubesdb.QubesDB.return_value
         with tempfile.TemporaryDirectory() as directory, \
                 patch("atexit.register") as register, \
@@ -128,6 +144,6 @@ class WebcamTests(unittest.TestCase):
             self.assertNotEqual(self.sender.pidfile.name, other.pidfile.name)
             for call, name in zip(register.call_args_list, ("work", "personal")):
                 cleanup, key = call.args
-                self.assertEqual(key, "/webcam-devices/dev-video0/to/" + name)
+                self.assertEqual(key, f"/webcam-devices/{port}/to/{name}")
                 cleanup(key)
                 qdb.rm.assert_called_with(key)

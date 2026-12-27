@@ -9,7 +9,11 @@ case "$domain" in
         ;;
 esac
 
-if [ "$portid" != "dev-video0" ] || [ "$1" = "$portid" ]; then
+case "$portid" in
+    dev-video0|lc[a-z2-7][a-z2-7][a-z2-7][a-z2-7][a-z2-7][a-z2-7][a-z2-7][a-z2-7][a-z2-7][a-z2-7]) ;;
+    *) echo "Unsupported port id!" >&2; exit 2 ;;
+esac
+if [ "$1" = "$portid" ]; then
     echo "Unsupported port id!" >&2
     exit 2
 fi

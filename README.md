@@ -67,7 +67,11 @@ libcamera there. Use `wpctl status` to check for a video source.
 
 The webcam command prefers the PipeWire camera for `/dev/video0`, then a
 libcamera camera. A device-specific `dev-video0` attachment only accepts the
-matching PipeWire node. Multiple receiving qubes can share the same camera
+matching PipeWire node. In sender VMs the `qvc-camera-monitor` user service
+publishes libcamera cameras as separate `lc…` ports in `qvm-device webcam list`.
+These ports derive from the libcamera path (or PipeWire node name). If the
+identifier changes, check the device before renewing its assignment.
+Multiple receiving qubes can share the same camera
 with separate permissions and output resolutions. Update both dom0 and the
 sender for independent attachment and detachment through `qvm-device`.
 
