@@ -35,7 +35,9 @@ def cameras(devices):
         port = camera_port(device)
         if port:
             ports[port] = None if port in ports else device
-    return {port: device for port, device in ports.items() if device is not None}
+    return {
+        port: device for port, device in ports.items() if device is not None
+    }
 
 
 def publish(qdb, devices):

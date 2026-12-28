@@ -73,7 +73,9 @@ class Webcam(Service):
 
     def camera(self):
         """Resolve the authorized port without probing camera device files."""
-        provider = Gst.DeviceProviderFactory.get_by_name("pipewiredeviceprovider")
+        provider = Gst.DeviceProviderFactory.get_by_name(
+            "pipewiredeviceprovider"
+        )
         if not provider or not provider.start():
             raise RuntimeError("Cannot start the PipeWire device provider")
         try:
@@ -94,7 +96,7 @@ class Webcam(Service):
 
     @staticmethod
     def modes(caps, requested):
-        """Fixate each advertised mode separately to preserve valid combinations."""
+        """Fixate each advertised mode separately to keep valid combinations."""
         # Some cameras offer ranges extending to INT_MAX. Use a practical
         # default within each range and enforce the receiver's wire limits.
         target_width = min(requested[0] or 1920, 7680)
@@ -132,7 +134,9 @@ class Webcam(Service):
                      self.untrusted_requested_fps)
         formats = list(self.modes(camera.get_caps(), requested))
         if not formats:
-            raise RuntimeError("PipeWire camera has no usable raw or JPEG modes")
+            raise RuntimeError(
+                "PipeWire camera has no usable raw or JPEG modes"
+            )
         formats.sort(key=lambda x: x[0] * x[1] * x[2], reverse=True)
         if requested[2]:
             formats.sort(key=lambda x: sum(
@@ -168,7 +172,8 @@ class Webcam(Service):
             "!",
             "capsfilter",
             f"caps=video/x-raw,format=I420,width={width},height={height},"
-            f"framerate={fps}/1,pixel-aspect-ratio=1/1,interlace-mode=progressive",
+            f"framerate={fps}/1,pixel-aspect-ratio=1/1,"
+            "interlace-mode=progressive",
             "!",
             # Copy frames to discard source-specific stride and padding.
             "videoflip",
