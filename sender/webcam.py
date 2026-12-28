@@ -7,12 +7,16 @@
 """Webcam video source module"""
 
 import atexit
+import fcntl
 import os
 import sys
 import re
+import signal
 import subprocess
 from service import Service
 import qubesdb
+
+PIDFILE_DIR = "/run/qubes"
 
 
 class Webcam(Service):
@@ -73,6 +77,7 @@ class Webcam(Service):
             self.untrusted_requested_fps = 0
 
         self.pidfile = None
+        self.pidfile_fd = None
 
         Service.main(self)
 
@@ -182,16 +187,40 @@ class Webcam(Service):
         qdb.write("/webcam-devices", "")
         if self.pidfile:
             os.unlink(self.pidfile)
+            # closing drops the lock, so only after the file is gone
+            os.close(self.pidfile_fd)
 
     def record_connect_state(self, remote_domain) -> None:
-        self.pidfile = f"/run/qubes/qvc-webcam-{self.port_id}"
-        with open(self.pidfile, "w", encoding="ascii") as f_pid:
-            f_pid.write(f"{os.getpid()}\n")
+        # qvc.WebcamDetach stops the stream with SIGTERM, which must run the
+        # cleanup even while the notification and the tray icon are starting
+        signal.signal(signal.SIGTERM, lambda *_args: sys.exit(0))
+        self.pidfile = f"{PIDFILE_DIR}/qvc-webcam-{self.port_id}"
+        while True:
+            # no O_TRUNC: the file belongs to whoever holds the lock
+            fd = os.open(self.pidfile, os.O_CREAT | os.O_RDWR, 0o644)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print(f"Webcam {self.port_id} is already in use",
+                      file=sys.stderr)
+                os.close(fd)
+                sys.exit(1)
+            # the previous owner may have removed the file before we locked it
+            try:
+                if os.path.samestat(os.fstat(fd), os.stat(self.pidfile)):
+                    break
+            except FileNotFoundError:
+                pass
+            os.close(fd)
+        # keep the lock until the cleanup has removed the file
+        self.pidfile_fd = fd
+        atexit.register(self._cleanup_connect_state)
+        os.ftruncate(fd, 0)
+        os.write(fd, f"{os.getpid()}\n".encode("ascii"))
 
         qdb = qubesdb.QubesDB()
         qdb.write(f"/webcam-devices/{self.port_id}/connected-to", remote_domain)
         qdb.write("/webcam-devices", "")
-        atexit.register(self._cleanup_connect_state)
 
 
 if __name__ == "__main__":

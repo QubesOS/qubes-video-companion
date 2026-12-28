@@ -36,6 +36,8 @@ class Service:
 
         self._quitting = False
         self._element = None
+        # exits if the device is busy, so do it before showing anything
+        self.record_connect_state(remote_domain)
         icon = self.icon()
         # use a Unicode arrow for better UX
         msg = (
@@ -54,8 +56,6 @@ class Service:
             print("Cannot show notification:", e, file=sys.stderr)
 
         self._tray_icon = tray_icon.TrayIcon(app, icon, msg)
-
-        self.record_connect_state(remote_domain)
 
     def video_source(self) -> str:
         """
