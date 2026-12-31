@@ -36,6 +36,9 @@ License file of qubes-video-companion
 Summary:        Video sender part of qubes-video-companion
 BuildArch:      noarch
 Requires:       gstreamer1-plugins-good
+Requires:       gstreamer1-plugins-base
+Requires:       pipewire-gstreamer
+Requires:       wireplumber
 Requires:       python3
 Requires:       v4l-utils
 Requires:       libayatana-appindicator-gtk3
@@ -62,6 +65,8 @@ resolutions at 30 or more frames per second.
 This package contains the video-sending portion of Qubes Video Companion.
 
 %files sender
+%{_userunitdir}/qvc-camera-monitor.service
+%{_userunitdir}/pipewire.service.wants/qvc-camera-monitor.service
 %{_sysconfdir}/qubes-rpc/qvc.Webcam
 %{_sysconfdir}/qubes-rpc/qvc.WebcamDetach
 %{_sysconfdir}/qubes-rpc/qvc.ScreenShare
@@ -69,6 +74,7 @@ This package contains the video-sending portion of Qubes Video Companion.
 %{_sysconfdir}/qubes/rpc-config/qvc.ScreenShare
 /usr/lib/udev/rules.d/80-qubes-video-companion-sender.rules
 %{_datadir}/qubes-video-companion/sender/service.py
+%{_datadir}/qubes-video-companion/sender/camera_ports.py
 %{_datadir}/qubes-video-companion/sender/webcam.py
 %{_datadir}/qubes-video-companion/sender/webcam_formats.py
 %{_datadir}/qubes-video-companion/sender/screenshare.py

@@ -55,8 +55,6 @@ class Service:
 
         self._tray_icon = tray_icon.TrayIcon(app, icon, msg)
 
-        self.record_connect_state(remote_domain)
-
     def video_source(self) -> str:
         """
         Return the video source
@@ -128,16 +126,14 @@ class Service:
             )
             sys.exit(1)
 
-    def start_transmission(self) -> None:
+    def start_transmission(self, remote_domain: str) -> None:
         """Start video transmission"""
 
+        Gst.init(None)
         width, height, fps, extra_params = self.parameters()
+        self.record_connect_state(remote_domain)
         sys.stdout.buffer.write(struct.pack("=HHH", width, height, fps))
         sys.stdout.buffer.flush()
-        # pylint is confused about gi-imported objects, Gst.init() is a class
-        # method
-        # pylint: disable=no-value-for-parameter
-        Gst.init()
         element = self._element = Gst.parse_launchv(
             self.pipeline(width, height, fps, **extra_params)
         )
@@ -165,6 +161,6 @@ class Service:
         self.validate_qube_names(target_domain, remote_domain)
 
         self.start_service(target_domain, remote_domain)
-        self.start_transmission()
+        self.start_transmission(remote_domain)
 
         Gtk.main()

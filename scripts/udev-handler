@@ -37,6 +37,7 @@ fi
 if [ -n "$parent" ]; then
     qubesdb-write "/webcam-devices/$portid/parent" "$parent"
 fi
+qubesdb-write "/webcam-devices/$portid/shared" "1"
 if [ "$ACTION" = "add" ]; then
     qubesdb-write "/webcam-devices/$portid/connected-to" ""
 fi

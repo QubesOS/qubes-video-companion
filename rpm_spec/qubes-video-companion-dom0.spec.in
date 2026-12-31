@@ -21,6 +21,9 @@ BuildRequires:  python3-pip
 BuildRequires:  python3-wheel
 
 Requires:       gstreamer1-plugins-good
+Requires:       gstreamer1-plugins-base
+Requires:       pipewire-gstreamer
+Requires:       wireplumber
 Requires:       v4l-utils
 %if 0%{?fedora} <= 37
 Requires:       libappindicator-gtk3
@@ -91,6 +94,7 @@ systemctl -q try-restart qubesd.service 2>/dev/null || :
 %{_sysconfdir}/qubes/policy.d/90-default-video-companion.policy
 /usr/lib/udev/rules.d/80-qubes-video-companion-sender.rules
 %{_datadir}/qubes-video-companion/sender/service.py
+%{_datadir}/qubes-video-companion/sender/camera_ports.py
 %{_datadir}/qubes-video-companion/sender/webcam.py
 %{_datadir}/qubes-video-companion/sender/webcam_formats.py
 %{_datadir}/qubes-video-companion/sender/screenshare.py

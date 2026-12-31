@@ -24,6 +24,10 @@ Depends: gir1.2-ayatanaappindicator3-0.1,
          gir1.2-gtk-3.0,
          gir1.2-notify-0.7,
          gstreamer1.0-plugins-good,
+         gstreamer1.0-pipewire,
+         gstreamer1.0-plugins-base,
+         pipewire,
+         wireplumber,
          notification-daemon,
          python3,
          python3-gi,
@@ -32,6 +36,7 @@ Depends: gir1.2-ayatanaappindicator3-0.1,
          qubesdb,
          v4l-utils,
          ${misc:Depends},
+Recommends: libspa-0.2-libcamera
 Breaks: qubes-video-companion (<< ${binary:Version})
 Replaces: qubes-video-companion (<< ${binary:Version})
 Description: Qubes Video Companion sender

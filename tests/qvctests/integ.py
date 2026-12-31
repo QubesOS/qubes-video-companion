@@ -296,6 +296,33 @@ class TC_00_QVCTest(qubes.tests.extra.ExtraTestCase):
                 f.write(destination_image)
         self.assertLess(diff, 2.5)
 
+    @unittest.skipIf(not have_qvc, "qvc not installed")
+    def test_023_webcam_shared(self):
+        """Detaching one frontend must leave the other stream running."""
+        other, = self.create_vms(["other"])
+        self.loop.run_until_complete(self.wait_for_session(self.source))
+        if self.source.run("modprobe vivid", user="root", wait=True):
+            self.skipTest("Cannot load 'vivid' module")
+        self.wait_for_webcam(self.source)
+
+        def device_command(action, frontend, *options):
+            process = self.loop.run_until_complete(asyncio.create_subprocess_exec(
+                "qvm-device", "webcam", action, frontend.name,
+                f"{self.source.name}:dev-video0", *options,
+            ))
+            self.assertEqual(self.loop.run_until_complete(process.wait()), 0)
+
+        viewers = ((self.view, 640, 480), (other, 320, 240))
+        for viewer, width, height in viewers:
+            viewer.start()
+            self.loop.run_until_complete(self.wait_for_session(viewer))
+            device_command("attach", viewer, "-o", f"format={width}x{height}x30")
+            self.wait_for_video0(viewer)
+        for viewer, width, height in viewers:
+            self.assertEqual(len(self.capture_from_video(viewer)), width * height * 3 // 2)
+            device_command("detach", viewer)
+            self.wait_for_video0_disconnect(viewer)
+
 
 def list_tests():
     return (

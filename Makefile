@@ -36,6 +36,9 @@ install-v4l2loopback-script:
 install-vm: install-vm-sender install-vm-receiver install-vm-docs
 
 install-vm-sender: install-sender
+	$(INSTALL_DATA) sender/qvc-camera-monitor.service $(DESTDIR)/usr/lib/systemd/user/qvc-camera-monitor.service
+	$(INSTALL_DIR) $(DESTDIR)/usr/lib/systemd/user/pipewire.service.wants
+	ln -sfn ../qvc-camera-monitor.service $(DESTDIR)/usr/lib/systemd/user/pipewire.service.wants/qvc-camera-monitor.service
 	$(INSTALL_DIR) $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config
 	echo 'wait-for-session=1' > $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config/qvc.Webcam
 	echo 'wait-for-session=1' > $(DESTDIR)$(SYSCONFDIR)/qubes/rpc-config/qvc.ScreenShare
