@@ -23,9 +23,7 @@ class Webcam(Service):
     untrusted_requested_fps: int
 
     def __init__(self, *, untrusted_arg: str):
-        # self.port_id = "dev-video0"
-        # By default use the port id with highest number from QubesDB
-        self.port_id = self.get_highest_port_id()
+        self.port_id = "dev-video0"
 
         # However, if an argument is used, check if it starts with dev and if
         # so, use it as the port id
@@ -39,17 +37,10 @@ class Webcam(Service):
                 else:
                     untrusted_port_id, untrusted_arg = untrusted_arg, None
 
-                supported_port_ids = [
-                    "dev-video0",
-                    "dev-video2",
-                    "dev-video4",
-                    "dev-video6",
-                    "dev-video8",
-                ]
-                if untrusted_port_id not in supported_port_ids:
+                supported_port_ids = r"^dev-video[0-9]*[0,2,4,6,8]$"
+                if not re.search(supported_port_ids, untrusted_port_id):
                     print(
-                        f"Unsupported webcam port ({untrusted_port_id}), "
-                        "only 'dev-video0/2/4/6/8' supported",
+                        f"Unsupported webcam port ({untrusted_port_id})",
                         file=sys.stderr,
                     )
                 self.port_id = untrusted_port_id
@@ -125,7 +116,7 @@ class Webcam(Service):
             (
                 "v4l2-ctl",
                 "--list-formats-ext",
-                f"--device=/dev/video{self.port_id[-1]}",
+                f"--device=/dev/video{self.port_id.replace('dev-video', '')}",
             ),
             stdout=subprocess.PIPE,
             check=True,
@@ -196,7 +187,7 @@ class Webcam(Service):
             )
         return [
             "v4l2src",
-            f"device=/dev/video{self.port_id[-1]}",
+            f"device=/dev/video{self.port_id.replace('dev-video', '')}",
             "!",
             "queue",
             *convert,
@@ -223,17 +214,6 @@ class Webcam(Service):
         qdb.write(f"/webcam-devices/{self.port_id}/connected-to", remote_domain)
         qdb.write("/webcam-devices", "")
         atexit.register(self._cleanup_connect_state)
-
-    def get_highest_port_id(self):
-        qdb = qubesdb.QubesDB()
-        qdb_device_entries = qdb.list("/webcam-devices")
-        port_ids = []
-        pattern = r"(?:/webcam-devices/dev-video)(\d{1})(?:/connected-to)"
-        for entry in qdb_device_entries:
-            match = re.search(pattern, entry)
-            if match:
-                port_ids.append(int(match.group(1)))
-        return f"dev-video{str(max(port_ids))}"
 
 
 if __name__ == "__main__":
