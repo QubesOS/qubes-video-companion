@@ -1,2 +1,4 @@
-# for now publish only /dev/video0
-KERNEL=="video0", RUN+="/usr/share/qubes-video-companion/sender/udev-handler"
+# Publish webcam/video devices
+# A pattern is used to match only even numbers because it seems that video channels are accompanied with a metadata channel
+# e.g. /dev/video1 accompanies /dev/video0. Therefore, the second webcam's video data is at /dev/video2 and so on.
+KERNEL=="video[0-9]*[02468]", RUN+="/usr/share/qubes-video-companion/sender/udev-handler"
